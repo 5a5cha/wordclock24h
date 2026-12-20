@@ -549,6 +549,7 @@ TIM2_IRQHandler (void)
     static uint_fast8_t     last_minute_of_ds3231_flag = 0xFF;
     static uint_fast16_t    ldr_cnt;
     static uint_fast16_t    animation_cnt;
+    static uint32_t         sweep_accumulator = F_INTERRUPTS - SWEEP_FPS;
     static uint_fast16_t    clk_cnt;
     static uint_fast16_t    dcf77_cnt;
     static uint_fast16_t    net_time_cnt;
@@ -572,8 +573,8 @@ TIM2_IRQHandler (void)
         }
     }
 
-    // 545 RGBW pixels take about 22 ms on the wire. Leave 3 ms between frames.
-    if (clk_cnt % (F_INTERRUPTS / SWEEP_FPS) == 0)
+    // 545 RGBW pixels plus reset take 22.05 ms. At 44 Hz we have 22.73 ms.
+    if (sweep_frame_due (&sweep_accumulator, F_INTERRUPTS))
     {
         sweep_ticks = gmain.second * F_INTERRUPTS + clk_cnt;
         sweep_pending = 1;

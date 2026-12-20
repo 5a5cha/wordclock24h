@@ -178,6 +178,7 @@ static void     display_tint (uint_fast16_t idx, LED_RGB * rgb);
 static void     display_show_new_display (uint_fast8_t mask);
 static void     display_show_ambilight_off (uint_fast8_t refresh);
 static uint_fast8_t display_ambilight_is_effect (void);
+static uint_fast8_t defer_animation_refresh;
 
 static DISPLAY_ICON                     display_icon_st;
 
@@ -517,7 +518,10 @@ display_refresh_minute_leds (void)
 void
 display_refresh_display_leds (void)
 {
-    led_refresh (DSP_STATUS_LEDS + DSP_MINUTE_LEDS + DSP_DISPLAY_LEDS);
+    if (! defer_animation_refresh)
+    {
+        led_refresh (DSP_STATUS_LEDS + DSP_MINUTE_LEDS + DSP_DISPLAY_LEDS);
+    }
 }
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
@@ -5088,6 +5092,10 @@ display_icon (void)
 void
 display_animation (void)
 {
+    // Word fades and Rainbow update the same buffer as the sweep. Send them
+    // with the next full frame instead of blocking DMA for a second transfer.
+    defer_animation_refresh = display_sweep_enabled () && display.ambilight_power_is_on;
+
     if (display_ambilight_is_effect ())
     {
         display_ambilight_effect_tick ();
@@ -5427,6 +5435,7 @@ display_animation (void)
             }
         }
     }
+    defer_animation_refresh = 0;
 }
 
 /*-------------------------------------------------------------------------------------------------------------------------------------------
