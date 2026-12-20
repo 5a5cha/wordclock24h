@@ -357,6 +357,7 @@
 #include "ssd1963.h"
 #include "touch.h"
 #include "main.h"
+#include "display/sweep.h"
 
 #define DEFAULT_UPDATE_HOST         "uclock.de"
 #define DEFAULT_UPDATE_PATH         "update"
@@ -404,6 +405,8 @@ static volatile uint_fast8_t    minute                      = 0;        // curre
 static volatile uint_fast8_t    second                      = 0;        // current second
 #endif
 static volatile uint_fast8_t    dcf77_enabled               = 0;        // flag: DCF77 enabled (disabled if power is on)
+
+static volatile uint32_t        animation_minute_ticks;                 // atomic snapshot at the animation tick
 static volatile uint32_t        ambilight_clock_wait_cycles = 0;        // number of wait cycles before changing ambilight LED in clock/clock2
 static volatile uint32_t        ambilight_clock_wait_cnt    = 0;        // wait counter: counts from 0 to ambilight_clock_wait_cycles
 static volatile uint32_t        ambilight_clock_led_idx     = 0;        // ambilight led index for clock/clock2
@@ -514,6 +517,12 @@ timer2_init (void)
     TIM_Cmd(TIM2, ENABLE);
 }
 
+uint16_t
+main_sweep_phase (void)
+{
+    return sweep_phase (animation_minute_ticks, F_INTERRUPTS);
+}
+
 /*-------------------------------------------------------------------------------------------------------------------------------------------
  * set number of wait cycles for ambilight modes clock & clock2
  *-------------------------------------------------------------------------------------------------------------------------------------------
@@ -572,6 +581,7 @@ TIM2_IRQHandler (void)
 
     if (animation_cnt == F_INTERRUPTS / 64)                             // set animation_flag every 1/64 of a second
     {
+        animation_minute_ticks = gmain.second * F_INTERRUPTS + clk_cnt;
         animation_flag = 1;
         animation_cnt = 0;
     }

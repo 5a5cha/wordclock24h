@@ -539,7 +539,7 @@ var_send_ambilight_leds (void)
     var_send_num_variable (AMBILIGHT_LEDS_NUM_VAR, display.ambilight_leds);
 }
 
-static void
+void
 var_send_ambilight_offset (void)
 {
     var_send_num_variable (AMBILIGHT_OFFSET_NUM_VAR, display.ambilight_led_offset);

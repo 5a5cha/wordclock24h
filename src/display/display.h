@@ -403,7 +403,7 @@ typedef struct
     uint_fast8_t    do_display_icon;
     uint_fast8_t    n_icons;
     uint_fast8_t    ambilight_led_offset;
-    uint_fast8_t    ambilight_leds;
+    uint_fast16_t   ambilight_leds;
     DSP_COLORS      display_colors;
     DSP_COLORS      ambilight_colors;
     DSP_COLORS      saved_ambilight_colors;
@@ -445,7 +445,7 @@ extern uint_fast8_t     display_set_display_flags (uint_fast8_t);
 
 extern void             display_set_ambilight_power (uint_fast8_t);
 extern uint_fast8_t     display_set_ambilight_mode (uint_fast8_t, uint_fast8_t);
-extern uint_fast8_t     display_set_number_of_ambilight_leds (uint_fast8_t);
+extern uint_fast16_t    display_set_number_of_ambilight_leds (uint_fast16_t);
 extern uint_fast8_t     display_set_ambilight_led_offset (uint_fast8_t);
 
 extern uint_fast8_t     display_set_display_mode (uint_fast8_t, uint_fast8_t);

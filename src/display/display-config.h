@@ -115,7 +115,9 @@
 #  endif
 #endif
 
-#define DSP_AMBILIGHT_LEDS          120                                     // max. 120 ambilight LEDs
+#define DSP_AMBILIGHT_LEDS          256                                     // physical capacity including 4 x 64 LEDs
+#define DSP_AMBILIGHT_CONFIG_MAX    120                                     // maximum legacy LED count
+#define DSP_AMBILIGHT_RING_CODE      121                                    // previously unused EEPROM value for 256 LEDs
 
 #define DSP_STATUS_LED_OFFSET       0                                               // offset in LED chain
 #define DSP_MINUTE_LED_OFFSET       (DSP_STATUS_LED_OFFSET + DSP_STATUS_LEDS)       // offset of minute LEDs

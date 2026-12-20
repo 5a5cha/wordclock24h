@@ -264,6 +264,7 @@ extern void         var_send_ldr_raw_value (void);
 extern void         var_send_rtc_temp_index (void);
 extern void         var_send_ds18xx_temp_index (void);
 extern void         var_send_ambilight_mode (void);
+extern void         var_send_ambilight_offset (void);
 extern void         var_send_display_power (void);
 
 extern void         var_send_version (void);

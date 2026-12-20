@@ -30,6 +30,7 @@
 #include "log.h"
 #include "base.h"
 #include "main.h"
+#include "sweep.h"
 
 /*+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 HERE IS A SHORT PROGRAM TO CALCULATE THE PWM TABLE:
@@ -175,6 +176,7 @@ static void     display_animation_morph (void);
 static void     display_animation_firework (void);
 static void     display_tint (uint_fast16_t idx, LED_RGB * rgb);
 static void     display_show_new_display (uint_fast8_t mask);
+static void     display_show_ambilight_off (uint_fast8_t refresh);
 static uint_fast8_t display_ambilight_is_effect (void);
 
 static DISPLAY_ICON                     display_icon_st;
@@ -527,7 +529,8 @@ display_refresh_ambilight_leds (void)
 {
     if (display.ambilight_power_is_on)
     {
-        led_refresh (DSP_STATUS_LEDS + DSP_MINUTE_LEDS + DSP_DISPLAY_LEDS + DSP_AMBILIGHT_LEDS);
+        uint_fast16_t count = display.ambilight_leds == DSP_AMBILIGHT_LEDS ? DSP_AMBILIGHT_LEDS : DSP_AMBILIGHT_CONFIG_MAX;
+        led_refresh (DSP_AMBILIGHT_LED_OFFSET + count);
     }
 }
 
@@ -966,7 +969,7 @@ display_set_ambilight_led (uint_fast16_t n, LED_RGB * rgb, uint_fast8_t refresh)
 
     if (led_idx >= display.ambilight_leds)                            // wrap around
     {
-        led_idx -= display.ambilight_leds;
+        led_idx = display.ambilight_leds ? led_idx % display.ambilight_leds : 0;
     }
 
     if (led_idx < DSP_AMBILIGHT_LEDS)
@@ -3508,14 +3511,9 @@ display_read_config_from_eep (uint32_t eep_version)
             automatic_brightness8 = 0;
         }
 
-        if (ambilight_leds8 > DSP_AMBILIGHT_LEDS)
+        if (ambilight_leds8 > DSP_AMBILIGHT_CONFIG_MAX && ambilight_leds8 != DSP_AMBILIGHT_RING_CODE)
         {
-            ambilight_leds8 = DSP_AMBILIGHT_LEDS;
-        }
-
-        if (ambilight_led_offset8 > DSP_AMBILIGHT_LEDS - 1)
-        {
-            ambilight_led_offset8 = 22;
+            ambilight_leds8 = DSP_AMBILIGHT_CONFIG_MAX;
         }
 
         if (ticker_deceleration8 > MAX_TICKER_DECELERATION)
@@ -3555,7 +3553,7 @@ display_read_config_from_eep (uint32_t eep_version)
         display.ambilight_brightness            = ambilight_brightness8;
         display.automatic_brightness            = automatic_brightness8;
 
-        display.ambilight_leds                  = ambilight_leds8;
+        display.ambilight_leds                  = ambilight_leds8 == DSP_AMBILIGHT_RING_CODE ? DSP_AMBILIGHT_LEDS : ambilight_leds8;
         display.ambilight_led_offset            = ambilight_led_offset8;
 
         save_power_is_on                        = display.display_power_is_on;
@@ -3760,7 +3758,7 @@ display_save_number_of_ambilight_leds (void)
 {
     uint8_t ambilight_leds8;
 
-    ambilight_leds8 = display.ambilight_leds;
+    ambilight_leds8 = display.ambilight_leds == DSP_AMBILIGHT_LEDS ? DSP_AMBILIGHT_RING_CODE : display.ambilight_leds;
     eep_write (EEPROM_DATA_OFFSET_AMBI_LEDS, &ambilight_leds8, EEPROM_DATA_SIZE_AMBI_LEDS);
 }
 
@@ -4112,16 +4110,27 @@ display_set_ambilight_mode (uint_fast8_t new_mode, uint_fast8_t do_sync)
  * set number ambilight of leds
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
-uint_fast8_t
-display_set_number_of_ambilight_leds (uint_fast8_t new_leds)
+uint_fast16_t
+display_set_number_of_ambilight_leds (uint_fast16_t new_leds)
 {
-    if (new_leds < DSP_AMBILIGHT_LEDS)
+    if (display.ambilight_leds == DSP_AMBILIGHT_LEDS && new_leds != DSP_AMBILIGHT_LEDS)
+    {
+        display_show_ambilight_off (1); // clear the full strip before shortening the transfer
+    }
+
+    if (new_leds == DSP_AMBILIGHT_LEDS && display.ambilight_leds != new_leds)
+    {
+        display_set_ambilight_led_offset (32);
+        var_send_ambilight_offset ();
+    }
+
+    if (new_leds == DSP_AMBILIGHT_LEDS || new_leds <= DSP_AMBILIGHT_CONFIG_MAX)
     {
         display.ambilight_leds = new_leds;
     }
     else
     {
-        display.ambilight_leds = DSP_AMBILIGHT_LEDS;
+        display.ambilight_leds = DSP_AMBILIGHT_CONFIG_MAX;
     }
 
     main_set_ambilight_clock_wait_cycles ();
@@ -4137,14 +4146,7 @@ display_set_number_of_ambilight_leds (uint_fast8_t new_leds)
 uint_fast8_t
 display_set_ambilight_led_offset (uint_fast8_t new_led_offset)
 {
-    if (new_led_offset < DSP_AMBILIGHT_LEDS - 1)
-    {
-        display.ambilight_led_offset = new_led_offset;
-    }
-    else
-    {
-        display.ambilight_led_offset = 0;
-    }
+    display.ambilight_led_offset = new_led_offset;
 
     display_save_ambilight_led_offset ();
     return display.ambilight_led_offset;
@@ -4414,10 +4416,15 @@ display_seconds (uint_fast8_t led_idx)
 #if DSP_USE_SK6812_RGBW == 1
     static int              ambi_white_step;
 #endif
-    uint_fast8_t            idx;
+    uint_fast16_t           idx;
     DSP_COLORS              dsp_ambilight_fade;
     int                     i;
     int                     ii;
+
+    if (display_sweep_enabled ())
+    {
+        return; // driven by the animation timer
+    }
 
     if (display.ambilight_mode == AMBILIGHT_MODE_CLOCK || display.ambilight_mode == AMBILIGHT_MODE_CLOCK2)
     {

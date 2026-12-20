@@ -287,6 +287,12 @@ Bei dem Ambilight-Modus "Clock" werden 20, 30 oder 60 Ambilight-LEDs als umlaufe
 
 Beispiel: Beginnt das Ambilight mit 60 LEDs links unten und ist im Uhrzeigersinn angebracht, dann wäre die LED mit Sekunde 0 die Nr. 22. Diese Zahl ist dann hier einzutragen.
 
+**Fließender Sekundenzeiger mit STM32 und ESP8266**
+
+Für einen im Uhrzeigersinn verkabelten Rahmen mit 64 LEDs pro Seite unter „Ambilight“ den Modus „Clock“ wählen und „#LEDs“ auf **256** speichern. Beim Wechsel auf 256 setzt die Uhr „Offset of second = 0“ auf **32**. Die Zählung beginnt bei 0. Falls der Zeiger zur vollen Minute nicht genau oben steht, den Offset anpassen und speichern. Die Einstellung bleibt nach einem Neustart erhalten.
+
+Der Zeiger erreicht nach 15 Sekunden die rechte Mitte, nach 30 Sekunden die untere Mitte und nach 45 Sekunden die linke Mitte. Je vier LEDs vor und hinter dem hellsten Punkt leuchten abgestuft. Die Übergänge sind in dieser Einstellung immer fließend. Farbe und Helligkeit folgen dem Ambilight. Für diese Funktion genügt ein Update der STM32-Firmware.
+
 Der Ambilight-Modus "Clock2" entspricht dem Modus "Clock". Jedoch wird hier ein zu-/abnehmender Vollkreis dargestellt.
 
 Bei dem Ambilight-Modus "Rainbow" durchlaufen die Ambilight-LEDs langsam (über mehrere Minuten hinweg) alle Farben des Regenbogens. Dieser läuft unabhängig von der Farbanimation "Rainbow" des Displays.

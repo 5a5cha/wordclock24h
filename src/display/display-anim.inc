@@ -742,9 +742,37 @@ display_animation_firework (void)
  *-------------------------------------------------------------------------------------------------------------------------------------------
  */
 static uint_fast8_t
+display_sweep_enabled (void)
+{
+    return display.ambilight_mode == AMBILIGHT_MODE_CLOCK && display.ambilight_leds == 256;
+}
+
+static uint_fast8_t
 display_ambilight_is_effect (void)
 {
-    return display.ambilight_mode >= AMBILIGHT_MODE_COMET && display.ambilight_mode < AMBILIGHT_MODES;
+    return display_sweep_enabled () ||
+           (display.ambilight_mode >= AMBILIGHT_MODE_COMET && display.ambilight_mode < AMBILIGHT_MODES);
+}
+
+static void
+display_sweep (void)
+{
+    uint16_t phase = main_sweep_phase ();
+    LED_RGB color;
+    int delta;
+
+    display_show_ambilight_off (0);
+    CALC_LED_RGB(color, dimmed_ambilight_colors);
+
+    for (delta = -4; delta <= 5; delta++)
+    {
+        uint8_t index = sweep_index (phase, display.ambilight_led_offset, delta);
+        LED_RGB rgb = color;
+
+        anim_scale (&rgb, sweep_intensity (delta, (uint8_t) phase));
+        led_set_led (DSP_AMBILIGHT_LED_OFFSET + index, &rgb);
+    }
+    display_refresh_ambilight_leds ();
 }
 
 static void
@@ -757,6 +785,15 @@ display_ambilight_effect_tick (void)                                    // calle
     uint_fast16_t           i;
     LED_RGB                 rgb;
     LED_RGB                 color;
+
+    if (display_sweep_enabled ())
+    {
+        if (display.ambilight_power_is_on)
+        {
+            display_sweep ();
+        }
+        return;
+    }
 
     cnt++;
 
