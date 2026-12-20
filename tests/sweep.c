@@ -15,6 +15,23 @@ int main (void)
     }
     assert (prev == 0);
 
+    // A full minute at 40 Hz must advance by 27 or 28 phase units per frame.
+    for (uint32_t t = hz / SWEEP_FPS; t <= 60 * hz; t += hz / SWEEP_FPS)
+    {
+        uint16_t phase = sweep_phase (t, hz);
+        uint16_t step = phase - prev;
+        assert (step == 27 || step == 28);
+        prev = phase;
+    }
+    for (int c = 0; c <= 255; c++)
+    {
+        assert (sweep_channel (c, 256) == c);
+        assert (sweep_channel (c, 0) == 0);
+        assert (sweep_channel (c, 128) == (c + 1) / 2);
+    }
+    assert (sweep_intensity (0, 1) == 256);
+    assert (sweep_intensity (5, 1) == 0);
+
     // Check side centres and corners, including the strip seam at 52.5 s.
     for (int i = 0; i <= 8; i++)
     {

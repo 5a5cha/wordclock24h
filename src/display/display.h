@@ -432,6 +432,7 @@ extern void             display_fireworks (void);
 extern void             display_clock (uint_fast8_t, uint_fast8_t, uint_fast8_t);
 extern void             display_seconds (uint_fast8_t);
 extern void             display_animation (void);
+extern void             display_sweep (uint32_t ticks, uint32_t hz);
 
 extern void             display_dim_display_dsp_colors (DSP_COLORS *, const DSP_COLORS *, uint_fast8_t, uint_fast8_t);
 extern void             display_dim_ambilight_dsp_colors (DSP_COLORS *, const DSP_COLORS *, uint_fast8_t, uint_fast8_t);

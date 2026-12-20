@@ -137,7 +137,6 @@ extern void                         set_overlay_idx (uint_fast8_t);
 extern void                         show_icon (const char *, uint_fast8_t);
 extern char *                       get_date (void);
 extern char *                       get_time (void);
-extern uint16_t                     main_sweep_phase (void);
 extern void                         main_set_ambilight_clock_wait_cycles (void);
 
 #endif

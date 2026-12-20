@@ -754,22 +754,41 @@ display_ambilight_is_effect (void)
            (display.ambilight_mode >= AMBILIGHT_MODE_COMET && display.ambilight_mode < AMBILIGHT_MODES);
 }
 
-static void
-display_sweep (void)
+void
+display_sweep (uint32_t ticks, uint32_t hz)
 {
-    uint16_t phase = main_sweep_phase ();
+    uint16_t phase;
     LED_RGB color;
     int delta;
 
+    if (! display_sweep_enabled () || ! display.ambilight_power_is_on)
+    {
+        return;
+    }
+
+    phase = sweep_phase (ticks, hz);
     display_show_ambilight_off (0);
-    CALC_LED_RGB(color, dimmed_ambilight_colors);
+    if (display.display_flags & DISPLAY_FLAGS_SYNC_AMBILIGHT)
+    {
+        CALC_LED_RGB(color, dimmed_display_colors);
+    }
+    else
+    {
+        CALC_LED_RGB(color, dimmed_ambilight_colors);
+    }
 
     for (delta = -4; delta <= 5; delta++)
     {
         uint8_t index = sweep_index (phase, display.ambilight_led_offset, delta);
         LED_RGB rgb = color;
 
-        anim_scale (&rgb, sweep_intensity (delta, (uint8_t) phase));
+        uint16_t intensity = sweep_intensity (delta, (uint8_t) phase);
+        rgb.red   = sweep_channel (color.red, intensity);
+        rgb.green = sweep_channel (color.green, intensity);
+        rgb.blue  = sweep_channel (color.blue, intensity);
+#if DSP_USE_SK6812_RGBW == 1
+        rgb.white = sweep_channel (color.white, intensity);
+#endif
         led_set_led (DSP_AMBILIGHT_LED_OFFSET + index, &rgb);
     }
     display_refresh_ambilight_leds ();
@@ -788,11 +807,7 @@ display_ambilight_effect_tick (void)                                    // calle
 
     if (display_sweep_enabled ())
     {
-        if (display.ambilight_power_is_on)
-        {
-            display_sweep ();
-        }
-        return;
+        return; // driven independently of the 64 Hz display animations
     }
 
     cnt++;

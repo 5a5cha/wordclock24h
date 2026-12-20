@@ -16,16 +16,24 @@ sweep_index (uint16_t phase, uint8_t offset, int delta)
     return (uint8_t) (offset + (phase >> 8) + delta);
 }
 
-// Interpolate adjacent samples of a symmetric nine-LED glow. The tenth
-// sample fades in as the trailing edge fades out between LED centres.
+#define SWEEP_FPS 40
+
+// Cubic smoothstep over five LED pitches. Both the peak and the outer
+// edge have zero slope, including when the centre moves across the seam.
 static inline uint16_t
 sweep_intensity (int delta, uint8_t fraction)
 {
-    static const uint16_t glow[] = { 256, 200, 125, 64, 24, 0 };
-    unsigned a = glow[delta < 0 ? -delta : delta];
-    unsigned b = glow[delta < 1 ? 1 - delta : delta - 1];
+    int distance = delta * 256 - fraction;
+    uint32_t x = (uint32_t) (distance < 0 ? -distance : distance);
 
-    return (a * (256U - fraction) + b * fraction + 128U) >> 8;
+    // Evaluate 1 - 3t^2 + 2t^3 with t = x / 1280, rounded to 0..256.
+    return 256U - (x * x * (3840U - 2U * x) + 4096000U) / 8192000U;
+}
+
+static inline uint8_t
+sweep_channel (uint8_t color, uint16_t intensity)
+{
+    return (uint8_t) ((color * intensity + 128U) >> 8);
 }
 
 #endif

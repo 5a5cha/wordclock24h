@@ -406,7 +406,8 @@ static volatile uint_fast8_t    second                      = 0;        // curre
 #endif
 static volatile uint_fast8_t    dcf77_enabled               = 0;        // flag: DCF77 enabled (disabled if power is on)
 
-static volatile uint32_t        animation_minute_ticks;                 // atomic snapshot at the animation tick
+static volatile uint32_t        sweep_ticks;                            // time within the minute at the last frame
+static volatile uint_fast8_t    sweep_pending;
 static volatile uint32_t        ambilight_clock_wait_cycles = 0;        // number of wait cycles before changing ambilight LED in clock/clock2
 static volatile uint32_t        ambilight_clock_wait_cnt    = 0;        // wait counter: counts from 0 to ambilight_clock_wait_cycles
 static volatile uint32_t        ambilight_clock_led_idx     = 0;        // ambilight led index for clock/clock2
@@ -517,12 +518,6 @@ timer2_init (void)
     TIM_Cmd(TIM2, ENABLE);
 }
 
-uint16_t
-main_sweep_phase (void)
-{
-    return sweep_phase (animation_minute_ticks, F_INTERRUPTS);
-}
-
 /*-------------------------------------------------------------------------------------------------------------------------------------------
  * set number of wait cycles for ambilight modes clock & clock2
  *-------------------------------------------------------------------------------------------------------------------------------------------
@@ -577,11 +572,17 @@ TIM2_IRQHandler (void)
         }
     }
 
+    // 545 RGBW pixels take about 22 ms on the wire. Leave 3 ms between frames.
+    if (clk_cnt % (F_INTERRUPTS / SWEEP_FPS) == 0)
+    {
+        sweep_ticks = gmain.second * F_INTERRUPTS + clk_cnt;
+        sweep_pending = 1;
+    }
+
     animation_cnt++;
 
     if (animation_cnt == F_INTERRUPTS / 64)                             // set animation_flag every 1/64 of a second
     {
-        animation_minute_ticks = gmain.second * F_INTERRUPTS + clk_cnt;
         animation_flag = 1;
         animation_cnt = 0;
     }
@@ -3479,6 +3480,12 @@ main (void)
             display_clock (gmain.hour, gmain.minute, display_clock_flag);               // show new time
 #endif
             display_clock_flag = DISPLAY_CLOCK_FLAG_NONE;
+        }
+
+        if (sweep_pending)
+        {
+            sweep_pending = 0;
+            display_sweep (sweep_ticks, F_INTERRUPTS);
         }
 
         if (animation_flag)
