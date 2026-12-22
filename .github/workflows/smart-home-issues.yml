@@ -1,0 +1,80 @@
+name: Smart Home Issues
+on:
+  issues:
+    types: [opened, closed, reopened]
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: smart-home-issue-${{ github.event.issue.number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository_owner == '5a5cha' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Projektzugriff prüfen und Issue zuordnen
+        shell: bash
+        env:
+          PROJECT_AUTH: ${{ secrets.SMART_HOME_PROJECT_TOKEN }}
+          PROJECT: ${{ secrets.SMART_HOME_PROJECT_ID }}
+          ISSUE: ${{ github.event.issue.node_id }}
+          EVENT: ${{ github.event.action }}
+        run: |
+          set -euo pipefail
+          export GH_TOKEN="${PROJECT_AUTH:?Token fehlt}"
+          : "${PROJECT:?Projekt-ID fehlt}"
+          # Keine Fremdtexte aus dem Issue ausführen oder Projektdaten protokollieren.
+          board=$(gh api graphql -f id="$PROJECT" -f query='
+            query($id:ID!) {
+              node(id:$id) { ... on ProjectV2 {
+                viewerCanUpdate
+                field(name:"Status") { ... on ProjectV2SingleSelectField {
+                  id options { id name }
+                } }
+              } }
+            }' --jq '.data.node')
+          field=$(jq -er 'select(.viewerCanUpdate) | .field.id' <<<"$board")
+          option() {
+            jq -er --arg label "$1" '.field.options[] | select(.name==$label) | .id' <<<"$board"
+          }
+          ideas=$(option "💡 Ideen")
+          planned=$(option "📋 Geplant")
+          done_id=$(option "✅ Erledigt")
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            gh api graphql -f repo="${GITHUB_REPOSITORY#*/}" -f query='
+              query($repo:String!) {
+                viewer { login }
+                repository(owner:"5a5cha",name:$repo) { hasIssuesEnabled issues(first:1) { totalCount } }
+              }' | jq -e '.data | .viewer.login=="5a5cha" and .repository.hasIssuesEnabled and
+                (.repository.issues.totalCount >= 0)' >/dev/null
+            echo "Projektzugriff, Statusoptionen und Issue-Zugriff geprüft."
+            exit 0
+          fi
+
+          # Bei schnell aufeinanderfolgenden Ereignissen gilt der aktuelle Zustand.
+          state=$(gh api graphql -f id="${ISSUE:?Issue fehlt}" -f query='
+            query($id:ID!) { node(id:$id) { ... on Issue {
+              state repository { nameWithOwner }
+            } } }' | jq -er --arg repo "$GITHUB_REPOSITORY" '
+              .data.node | select(.repository.nameWithOwner==$repo) | .state')
+          case "$state:$EVENT" in
+            CLOSED:*) target=$done_id ;;
+            OPEN:opened) target=$ideas ;;
+            OPEN:reopened|OPEN:closed) target=$planned ;;
+            *) exit 1 ;;
+          esac
+
+          # GitHub liefert bei erneuter Zuordnung die vorhandene Karte.
+          item=$(gh api graphql -f p="$PROJECT" -f i="$ISSUE" -f query='
+            mutation($p:ID!, $i:ID!) {
+              addProjectV2ItemById(input:{projectId:$p, contentId:$i}) { item { id } }
+            }' | jq -er '.data.addProjectV2ItemById.item.id')
+          gh api graphql -f p="$PROJECT" -f i="$item" -f f="$field" -f s="$target" -f query='
+            mutation($p:ID!, $i:ID!, $f:ID!, $s:String!) {
+              updateProjectV2ItemFieldValue(input:{
+                projectId:$p, itemId:$i, fieldId:$f, value:{singleSelectOptionId:$s}
+              }) { projectV2Item { id } }
+            }' --silent
